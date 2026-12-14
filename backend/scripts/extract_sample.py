@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.extraction.factory import get_provider
-from app.extraction.extractor import extract_raw
+from app.extraction.service import extract_invoice
 from app.processing.models import FileType
 from app.processing.pipeline import process_file
 
@@ -35,12 +35,9 @@ def main() -> None:
 
     document = process_file(path, file_type)
     provider = get_provider()
-    run = extract_raw(document, provider)
+    invoice, run = extract_invoice(document, provider)
 
-    print(json.dumps(run.extraction.model_dump(mode="json"), indent=2))
-    print("Warnings:")
-    for warning in [*run.warnings, *document.warnings]:
-        print(warning)
+    print(json.dumps(invoice.model_dump(mode="json"), indent=2))
     print(f"Chunks: {run.chunks}")
     print(f"LLM calls: {run.llm_calls}")
     print(f"Model: {run.model}")
