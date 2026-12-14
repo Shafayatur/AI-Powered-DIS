@@ -8,3 +8,5 @@ pgvector
 pytest
 httpx
 pymupdf
+pytesseract
+pillow
