@@ -52,7 +52,7 @@ def _page_header(page) -> str:
             )
         return (
             f"--- Page {page.page_number} "
-            f"(OCR text, confidence {page.ocr_confidence:g}; "
+            f"(OCR text, confidence {page.ocr_confidence:.2f}; "
             "may contain recognition errors) ---"
         )
     return f"--- Page {page.page_number} ---"
@@ -99,7 +99,6 @@ def render_document_chunks(
             units.append(rendered)
             continue
 
-        text_capacity = max_chars - len(header) - 1
         continued_header = (
             f"{header[:-4]} (continued) ---"
             if header.endswith(" ---")
@@ -113,11 +112,6 @@ def render_document_chunks(
             text_capacity = 1
         pieces = _split_text_lines(page.text, text_capacity)
         for index, piece in enumerate(pieces):
-            continued_header = (
-                f"{header[:-4]} (continued) ---"
-                if header.endswith(" ---")
-                else f"{header} (continued)"
-            )
             unit_header = header if index == 0 else continued_header
             units.append(f"{unit_header}\n{piece}")
 
@@ -350,7 +344,6 @@ def extract_raw(
             except (LLMError, LLMRateLimitedError, LLMNotConfiguredError):
                 raise
             except Exception as repair_error:
-                repair_summary = _validation_summary(repair_error)
                 _discard_bad_response(
                     provider,
                     system_prompt=SYSTEM_PROMPT,

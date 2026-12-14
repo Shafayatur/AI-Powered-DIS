@@ -24,7 +24,12 @@ Return only JSON that matches the provided schema."""
 
 def escape_document_text(text: str) -> str:
     """Escape closing document tags to keep user text inside the prompt block."""
-    return re.sub(r"</document>", r"<\\/document>", text, flags=re.IGNORECASE)
+    return re.sub(
+        r"<\s*/\s*document\s*>",
+        r"<\\/document>",
+        text,
+        flags=re.IGNORECASE,
+    )
 
 
 def build_user_prompt(
