@@ -15,7 +15,10 @@ dist/
 
 # Uploaded files and local data
 backend/storage/
+evaluation/results/
 
 # OS / editor
 .DS_Store
 .vscode/
+evaluation/results/
+evaluation/data/
