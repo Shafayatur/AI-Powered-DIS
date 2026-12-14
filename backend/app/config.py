@@ -10,8 +10,12 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://localhost:5432/docintel"
     gemini_api_key: str = ""
+    gemini_model: str = ""
+    gemini_min_interval_seconds: float = 0.0
     api_key: str = ""
     upload_dir: Path = REPOSITORY_ROOT / "backend" / "storage"
+    llm_cache_enabled: bool = True
+    llm_cache_dir: Path = REPOSITORY_ROOT / "backend" / "storage" / "llm_cache"
     max_upload_mb: int = 25
 
     model_config = SettingsConfigDict(
@@ -19,7 +23,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    @field_validator("upload_dir")
+    @field_validator("upload_dir", "llm_cache_dir")
     @classmethod
     def resolve_upload_dir(cls, upload_dir: Path) -> Path:
         if upload_dir.is_absolute():
