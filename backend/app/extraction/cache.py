@@ -22,6 +22,24 @@ class CachedProvider:
         self.hits = 0
         self.misses = 0
 
+    def discard(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        response_model: type[BaseModel],
+    ) -> None:
+        """Remove the cache entry for one exact request."""
+        cache_path = self._cache_path(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            response_model=response_model,
+        )
+        try:
+            cache_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
     def generate_json(
         self,
         *,

@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     upload_dir: Path = REPOSITORY_ROOT / "backend" / "storage"
     llm_cache_enabled: bool = True
     llm_cache_dir: Path = REPOSITORY_ROOT / "backend" / "storage" / "llm_cache"
+    llm_chunk_chars: int = 120000
     max_upload_mb: int = 25
 
     model_config = SettingsConfigDict(

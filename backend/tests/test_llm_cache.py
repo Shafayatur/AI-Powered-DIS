@@ -180,3 +180,26 @@ def test_second_provider_and_no_temp_files(tmp_path) -> None:
     assert second_inner.calls == 0
     assert second.hits == 1
     assert not [path for path in tmp_path.iterdir() if path.suffix == ".tmp"]
+
+
+def test_discard_forces_the_inner_provider_next_time(tmp_path) -> None:
+    inner = InnerProvider(
+        [
+            LLMResponse('{"first": true}', "model-a", 1, 1),
+            LLMResponse('{"second": true}', "model-a", 2, 2),
+        ]
+    )
+    provider = CachedProvider(inner, tmp_path)
+    kwargs = {
+        "system_prompt": "Extract",
+        "user_prompt": "Invoice",
+        "response_model": SchemaOne,
+    }
+
+    first = provider.generate_json(**kwargs)
+    provider.discard(**kwargs)
+    second = provider.generate_json(**kwargs)
+
+    assert first.text == '{"first": true}'
+    assert second.text == '{"second": true}'
+    assert inner.calls == 2

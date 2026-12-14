@@ -12,6 +12,7 @@ ENVIRONMENT_VARIABLES = (
     "UPLOAD_DIR",
     "LLM_CACHE_ENABLED",
     "LLM_CACHE_DIR",
+    "LLM_CHUNK_CHARS",
     "MAX_UPLOAD_MB",
 )
 
@@ -95,3 +96,12 @@ def test_llm_cache_defaults_and_environment_override(monkeypatch) -> None:
     overridden = Settings(_env_file=None)
     assert overridden.llm_cache_enabled is False
     assert overridden.llm_cache_dir == (REPOSITORY_ROOT / "var/llm_cache").resolve()
+
+
+def test_llm_chunk_chars_default_and_environment_override(monkeypatch) -> None:
+    clear_settings_environment(monkeypatch)
+
+    assert Settings(_env_file=None).llm_chunk_chars == 120000
+
+    monkeypatch.setenv("LLM_CHUNK_CHARS", "50000")
+    assert Settings(_env_file=None).llm_chunk_chars == 50000
