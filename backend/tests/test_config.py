@@ -1,0 +1,61 @@
+from pathlib import Path
+
+from app.config import REPOSITORY_ROOT, Settings
+
+
+ENVIRONMENT_VARIABLES = (
+    "DATABASE_URL",
+    "GEMINI_API_KEY",
+    "API_KEY",
+    "UPLOAD_DIR",
+    "MAX_UPLOAD_MB",
+)
+
+
+def clear_settings_environment(monkeypatch) -> None:
+    for name in ENVIRONMENT_VARIABLES:
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_settings_defaults_when_environment_is_absent(monkeypatch) -> None:
+    clear_settings_environment(monkeypatch)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.database_url == "postgresql+psycopg://localhost:5432/docintel"
+    assert settings.gemini_api_key == ""
+    assert settings.api_key == ""
+    assert settings.upload_dir == REPOSITORY_ROOT / "backend" / "storage"
+    assert settings.max_upload_mb == 25
+
+
+def test_environment_variables_override_settings(monkeypatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://example/db")
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test")
+    monkeypatch.setenv("API_KEY", "api-test")
+    monkeypatch.setenv("UPLOAD_DIR", "/tmp/docintel")
+    monkeypatch.setenv("MAX_UPLOAD_MB", "8")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.database_url == "postgresql+psycopg://example/db"
+    assert settings.gemini_api_key == "gemini-test"
+    assert settings.api_key == "api-test"
+    assert settings.upload_dir == Path("/tmp/docintel")
+    assert settings.max_upload_mb == 8
+
+
+def test_relative_upload_dir_resolves_from_repository_root(monkeypatch) -> None:
+    clear_settings_environment(monkeypatch)
+    monkeypatch.setenv("UPLOAD_DIR", "var/uploads")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.upload_dir == (REPOSITORY_ROOT / "var/uploads").resolve()
+    assert settings.upload_dir.is_absolute()
+
+
+def test_max_upload_bytes() -> None:
+    settings = Settings(_env_file=None, max_upload_mb=3)
+
+    assert settings.max_upload_bytes == 3 * 1024 * 1024

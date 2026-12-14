@@ -7,3 +7,10 @@ psycopg[binary]
 pgvector
 pytest
 httpx
+pymupdf
+pytesseract
+pillow
+openpyxl
+xlrd
+# used only by tests to create .xls fixtures
+xlwt
