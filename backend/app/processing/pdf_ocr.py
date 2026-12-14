@@ -1,10 +1,11 @@
 import math
 from pathlib import Path
+from typing import Callable
 
 import pymupdf
 from PIL import Image
 
-from app.errors import CorruptedFileError, OCRError, ProcessingError
+from app.errors import CorruptedFileError, ProcessingError
 from app.processing.models import NormalizedDocument, Page, PageSource
 from app.processing.ocr import (
     LOW_CONFIDENCE_THRESHOLD,
@@ -27,6 +28,8 @@ def apply_ocr_to_flagged_pages(
     language: str = "eng",
     dpi: int = 200,
     max_pixels: int = 20_000_000,
+    *,
+    progress: Callable[[int, int], None] | None = None,
 ) -> NormalizedDocument:
     """Apply OCR to PDF pages marked as lacking a usable text layer."""
     flagged_pages = pages_needing_ocr(document)
@@ -37,6 +40,7 @@ def apply_ocr_to_flagged_pages(
     failure_warnings: list[str] = []
     replaced_pages = 0
     flagged = set(flagged_pages)
+    handled_flagged_pages = 0
 
     try:
         with pymupdf.open(path) as pdf:
@@ -50,6 +54,8 @@ def apply_ocr_to_flagged_pages(
                 pdf_page = None
                 pixmap = None
                 image = None
+                result = None
+                page_error: Exception | None = None
                 try:
                     pdf_page = pdf.load_page(page_number - 1)
                     zoom = dpi / 72
@@ -72,14 +78,22 @@ def apply_ocr_to_flagged_pages(
                 except OcrUnavailableError:
                     raise
                 except Exception as error:
-                    final_pages.append(_copy_page_with_warning(original_page, "ocr_failed"))
-                    failure_warnings.append(
-                        f"Page {page_number} OCR failed: {_short_error(error)}"
-                    )
-                    continue
+                    page_error = error
                 finally:
                     del pdf_page, pixmap, image
 
+                if page_error is not None:
+                    final_pages.append(_copy_page_with_warning(original_page, "ocr_failed"))
+                    failure_warnings.append(
+                        f"Page {page_number} OCR failed: {_short_error(page_error)}"
+                    )
+                    handled_flagged_pages += 1
+                    _report_progress(
+                        progress, handled_flagged_pages, len(flagged_pages)
+                    )
+                    continue
+
+                assert result is not None
                 if _non_whitespace_count(result.text) > _non_whitespace_count(
                     original_page.text
                 ):
@@ -105,6 +119,8 @@ def apply_ocr_to_flagged_pages(
                     final_pages.append(
                         _copy_page_with_warning(original_page, "ocr_no_improvement")
                     )
+                handled_flagged_pages += 1
+                _report_progress(progress, handled_flagged_pages, len(flagged_pages))
     except ProcessingError:
         raise
     except Exception as error:
@@ -165,3 +181,16 @@ def _short_error(error: Exception) -> str:
     messages = str(error).strip().splitlines()
     message = messages[0] if messages else type(error).__name__
     return message[:200]
+
+
+def _report_progress(
+    progress: Callable[[int, int], None] | None,
+    current: int,
+    total: int,
+) -> None:
+    if progress is None:
+        return
+    try:
+        progress(current, total)
+    except Exception:
+        pass

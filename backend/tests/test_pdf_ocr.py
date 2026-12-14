@@ -232,3 +232,40 @@ def test_max_pixels_limits_rendered_image_size(
     assert len(image_sizes) == 1
     width, height = image_sizes[0]
     assert width * height <= 50_500
+
+
+def test_progress_reports_each_flagged_page_and_ignores_callback_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = create_pdf(
+        tmp_path / "progress.pdf",
+        [
+            ("scanned", "Invoice 12345"),
+            ("scanned", "Invoice 67890"),
+            ("scanned", "Invoice 24680"),
+        ],
+    )
+    document = read_pdf(path)
+    events: list[tuple[int, int]] = []
+
+    def fake_ocr(image: Image.Image, language: str = "eng") -> OcrResult:
+        return OcrResult(
+            text="Invoice contains enough extracted text",
+            confidence=0.9,
+            word_count=5,
+        )
+
+    def progress(current: int, total: int) -> None:
+        events.append((current, total))
+        raise RuntimeError("progress callback failed")
+
+    monkeypatch.setattr(pdf_ocr, "ocr_image", fake_ocr)
+
+    result = apply_ocr_to_flagged_pages(
+        path,
+        document,
+        progress=progress,
+    )
+
+    assert events == [(1, 3), (2, 3), (3, 3)]
+    assert all(page.source is PageSource.ocr for page in result.pages)
