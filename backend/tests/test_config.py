@@ -6,8 +6,13 @@ from app.config import REPOSITORY_ROOT, Settings
 ENVIRONMENT_VARIABLES = (
     "DATABASE_URL",
     "GEMINI_API_KEY",
+    "GEMINI_MODEL",
+    "GEMINI_MIN_INTERVAL_SECONDS",
     "API_KEY",
     "UPLOAD_DIR",
+    "LLM_CACHE_ENABLED",
+    "LLM_CACHE_DIR",
+    "LLM_CHUNK_CHARS",
     "MAX_UPLOAD_MB",
 )
 
@@ -59,3 +64,44 @@ def test_max_upload_bytes() -> None:
     settings = Settings(_env_file=None, max_upload_mb=3)
 
     assert settings.max_upload_bytes == 3 * 1024 * 1024
+
+
+def test_gemini_model_and_interval_defaults_and_environment_override(
+    monkeypatch,
+) -> None:
+    clear_settings_environment(monkeypatch)
+
+    defaults = Settings(_env_file=None)
+    assert defaults.gemini_model == ""
+    assert defaults.gemini_min_interval_seconds == 0.0
+
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-test")
+    monkeypatch.setenv("GEMINI_MIN_INTERVAL_SECONDS", "1.25")
+    overridden = Settings(_env_file=None)
+    assert overridden.gemini_model == "gemini-test"
+    assert overridden.gemini_min_interval_seconds == 1.25
+
+
+def test_llm_cache_defaults_and_environment_override(monkeypatch) -> None:
+    clear_settings_environment(monkeypatch)
+
+    defaults = Settings(_env_file=None)
+    assert defaults.llm_cache_enabled is True
+    assert defaults.llm_cache_dir == (
+        REPOSITORY_ROOT / "backend" / "storage" / "llm_cache"
+    )
+
+    monkeypatch.setenv("LLM_CACHE_ENABLED", "false")
+    monkeypatch.setenv("LLM_CACHE_DIR", "var/llm_cache")
+    overridden = Settings(_env_file=None)
+    assert overridden.llm_cache_enabled is False
+    assert overridden.llm_cache_dir == (REPOSITORY_ROOT / "var/llm_cache").resolve()
+
+
+def test_llm_chunk_chars_default_and_environment_override(monkeypatch) -> None:
+    clear_settings_environment(monkeypatch)
+
+    assert Settings(_env_file=None).llm_chunk_chars == 120000
+
+    monkeypatch.setenv("LLM_CHUNK_CHARS", "50000")
+    assert Settings(_env_file=None).llm_chunk_chars == 50000
