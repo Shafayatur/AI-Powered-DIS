@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     llm_cache_dir: Path = REPOSITORY_ROOT / "backend" / "storage" / "llm_cache"
     llm_chunk_chars: int = 120000
     max_upload_mb: int = 25
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    max_files_per_request: int = 20
 
     model_config = SettingsConfigDict(
         env_file=REPOSITORY_ROOT / ".env",

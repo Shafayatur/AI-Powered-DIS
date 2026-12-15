@@ -105,3 +105,21 @@ def test_llm_chunk_chars_default_and_environment_override(monkeypatch) -> None:
 
     monkeypatch.setenv("LLM_CHUNK_CHARS", "50000")
     assert Settings(_env_file=None).llm_chunk_chars == 50000
+
+
+def test_api_settings_defaults_and_environment_override(monkeypatch) -> None:
+    clear_settings_environment(monkeypatch)
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    monkeypatch.delenv("MAX_FILES_PER_REQUEST", raising=False)
+
+    defaults = Settings(_env_file=None)
+    assert defaults.cors_origins == (
+        "http://localhost:5173,http://127.0.0.1:5173"
+    )
+    assert defaults.max_files_per_request == 20
+
+    monkeypatch.setenv("CORS_ORIGINS", "https://example.test")
+    monkeypatch.setenv("MAX_FILES_PER_REQUEST", "4")
+    overridden = Settings(_env_file=None)
+    assert overridden.cors_origins == "https://example.test"
+    assert overridden.max_files_per_request == 4
