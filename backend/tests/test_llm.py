@@ -161,7 +161,7 @@ def test_server_error_is_retried(monkeypatch) -> None:
     assert len(client.models.calls) == 2
 
 
-@pytest.mark.parametrize("status_code", [401, 403])
+@pytest.mark.parametrize("status_code", [400, 401, 403, 404])
 def test_authentication_errors_are_not_retried(
     status_code: int, monkeypatch
 ) -> None:
@@ -179,7 +179,26 @@ def test_authentication_errors_are_not_retried(
         )
 
     assert error.value.code == "LLM_ERROR"
+    assert error.value.retryable is False
     assert len(client.models.calls) == 1
+
+
+def test_exhausted_server_error_is_retryable(monkeypatch) -> None:
+    monkeypatch.setattr(llm, "_sleep", lambda _delay: None)
+    provider, client = make_provider(
+        [StandInAPIError(500), StandInAPIError(500)],
+        max_attempts=2,
+    )
+
+    with pytest.raises(LLMError) as error:
+        provider.generate_json(
+            system_prompt="Extract.",
+            user_prompt="Invoice",
+            response_model=LlmInvoiceExtraction,
+        )
+
+    assert error.value.retryable is True
+    assert len(client.models.calls) == 2
 
 
 def test_throttle_requests_sleep_between_calls(monkeypatch) -> None:
@@ -217,6 +236,7 @@ def test_api_key_is_not_in_raised_error_message(monkeypatch) -> None:
         )
 
     assert secret not in error.value.message
+    assert error.value.retryable is True
 
 
 def test_fake_provider_returns_records_and_raises_in_order() -> None:

@@ -206,3 +206,25 @@ def test_vector_extension_exists(db_session: Session) -> None:
 def test_init_db_is_idempotent(db_engine) -> None:
     init_db(db_engine)
     init_db(db_engine)
+
+
+def test_only_one_active_job_per_document(db_session: Session) -> None:
+    document = new_document()
+    db_session.add(document)
+    db_session.flush()
+    first = Job(document_id=document.id, status="queued")
+    db_session.add(first)
+    db_session.commit()
+
+    db_session.add(Job(document_id=document.id, status="running"))
+    with pytest.raises(IntegrityError):
+        db_session.flush()
+    db_session.rollback()
+
+    document = db_session.query(Document).one()
+    first = db_session.query(Job).one()
+    first.status = "succeeded"
+    db_session.flush()
+    db_session.add(Job(document_id=document.id, status="queued"))
+    db_session.commit()
+    assert db_session.query(Job).count() == 2

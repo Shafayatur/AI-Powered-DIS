@@ -34,8 +34,11 @@ class LLMError(ProcessingError):
     def __init__(
         self,
         message: str = "The language model request failed.",
+        *,
+        retryable: bool = True,
     ) -> None:
         super().__init__("LLM_ERROR", message)
+        self.retryable = retryable
 
 
 @dataclass(frozen=True)
@@ -168,7 +171,10 @@ class GeminiProvider:
             except Exception as error:
                 status_code = _status_code(error)
                 if status_code in (400, 401, 403, 404):
-                    raise LLMError(_non_retryable_message(status_code)) from None
+                    raise LLMError(
+                        _non_retryable_message(status_code),
+                        retryable=False,
+                    ) from None
 
                 retryable = (
                     status_code == 429

@@ -30,6 +30,7 @@ def db_engine() -> Iterator[Engine]:
                 connection.exec_driver_sql("CREATE DATABASE docintel_test")
 
         test_engine = create_engine(test_url, pool_pre_ping=True)
+        Base.metadata.drop_all(bind=test_engine)
         init_db(test_engine)
     except OperationalError as error:
         if test_engine is not None:
