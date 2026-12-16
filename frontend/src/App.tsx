@@ -12,12 +12,11 @@ function PlaceholderPage({
   return (
     <section className="space-y-6">
       <div>
-        <p className="text-sm font-medium text-muted">Workspace</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink">
           {title}
         </h1>
       </div>
-      <EmptyState title={title} description={description} />
+      <EmptyState description={description} />
     </section>
   )
 }

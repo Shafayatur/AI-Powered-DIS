@@ -11,6 +11,13 @@ const apiStateLabels: Record<ApiState, string> = {
   unreachable: 'API unreachable',
 }
 
+const apiStateDotClasses: Record<ApiState, string> = {
+  checking: 'bg-muted',
+  connected: 'bg-success',
+  'key-rejected': 'bg-danger',
+  unreachable: 'bg-danger',
+}
+
 const navItems = [
   { label: 'Upload', to: '/upload' },
   { label: 'Documents', to: '/documents' },
@@ -42,11 +49,11 @@ export function Layout() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
-      <header className="border-b border-line bg-surface">
+      <header className="border-b border-header bg-header text-on-header">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <Link
-              className="inline-flex items-center gap-3 rounded-control text-lg font-semibold tracking-tight text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+              className="inline-flex items-center gap-3 rounded-pill text-lg font-semibold tracking-tight text-on-header focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight focus-visible:ring-offset-2 focus-visible:ring-offset-header"
               to="/documents"
             >
               <span
@@ -75,13 +82,13 @@ export function Layout() {
               Document Intelligence
             </Link>
             <p
-              className="inline-flex items-center gap-2 text-xs font-medium text-muted"
+              className="inline-flex items-center gap-2 text-xs font-medium text-on-header"
               aria-live="polite"
               role="status"
             >
               <span
                 aria-hidden="true"
-                className="size-2 rounded-pill bg-status-indicator"
+                className={`size-3 rounded-pill border-2 border-on-header ${apiStateDotClasses[apiState]}`}
               />
               {apiStateLabels[apiState]}
             </p>
@@ -95,10 +102,10 @@ export function Layout() {
               <NavLink
                 className={({ isActive }) =>
                   [
-                    'rounded-control px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+                    'relative rounded-pill px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight focus-visible:ring-offset-2 focus-visible:ring-offset-header',
                     isActive
-                      ? 'bg-soft text-ink'
-                      : 'text-muted hover:bg-soft hover:text-ink',
+                      ? 'text-on-header after:absolute after:inset-x-4 after:bottom-1 after:h-0.5 after:rounded-pill after:bg-highlight'
+                      : 'text-on-header/70 hover:bg-on-header/10 hover:text-on-header',
                   ].join(' ')
                 }
                 key={item.to}

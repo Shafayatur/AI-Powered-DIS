@@ -1,17 +1,22 @@
 @import "tailwindcss";
 
 @theme {
-  --color-canvas: #f5f5f4;
+  --color-header: #0b1533;
+  --color-on-header: #ffffff;
+  --color-canvas: #f5f7fb;
   --color-surface: #ffffff;
-  --color-ink: #1c1917;
-  --color-muted: #78716c;
-  --color-line: #e7e5e4;
-  --color-soft: #f5f5f4;
-  --color-accent: #44403c;
-  --color-accent-foreground: #fafaf9;
-  --color-focus: #57534e;
-  --color-status-indicator: #57534e;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-ink: #142452;
+  --color-muted: #5b6785;
+  --color-line: #dfe4ee;
+  --color-soft: #edf1f9;
+  --color-accent: #2748a0;
+  --color-accent-foreground: #ffffff;
+  --color-highlight: #e8733a;
+  --color-success: #1f8a5b;
+  --color-warning: #a15c07;
+  --color-danger: #b42318;
+  --color-focus: #2748a0;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --radius-control: 0.625rem;
   --radius-card: 1rem;
   --radius-pill: 9999px;
@@ -30,6 +35,11 @@
 
   * {
     box-sizing: border-box;
+  }
+
+  :where(a, button, input, select, textarea):focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 3px;
   }
 
   body {

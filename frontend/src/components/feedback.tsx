@@ -15,14 +15,12 @@ export function Loading({ message = 'Loading…' }: { message?: string }) {
   )
 }
 
-export function EmptyState({ title, description }: {
-  title: string
+export function EmptyState({ description }: {
   description: string
 }) {
   return (
     <div className="rounded-card border border-line bg-surface p-8 text-center">
-      <h2 className="text-lg font-medium text-ink">{title}</h2>
-      <p className="mt-2 text-sm text-muted">{description}</p>
+      <p className="text-sm text-muted">{description}</p>
     </div>
   )
 }
