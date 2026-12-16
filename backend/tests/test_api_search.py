@@ -138,7 +138,19 @@ def test_search_filters_match_document_list_filters(
     searched_ids = [item["document"]["id"] for item in searched.json()["items"]]
     assert listed_ids == searched_ids == [str(selected.id)]
 
-    for filter_override in ({"supplier": "Acm"}, {"currency": "usd"}):
+    mismatching_filters = (
+        {"status": "failed"},
+        {"review_state": "reviewed"},
+        {"supplier": "Acm"},
+        {"invoice_number": "INV-002"},
+        {"currency": "usd"},
+        {"date_from": "2026-12-02"},
+        {"date_to": "2026-11-30"},
+        {"min_total": "1250.01"},
+        {"max_total": "1249.99"},
+        {"issue_code": "other_issue"},
+    )
+    for filter_override in mismatching_filters:
         params = {**common_params, **filter_override}
         listed = client.get(
             "/api/documents",
