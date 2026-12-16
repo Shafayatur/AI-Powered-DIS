@@ -71,6 +71,22 @@ class DocumentList(APIModel):
     offset: int
 
 
+class SearchResultItem(APIModel):
+    document: DocumentSummary
+    score: float
+    matched_by: list[str]
+    keyword_score: float | None
+    similarity: float | None
+    snippet: str | None
+
+
+class SearchResponse(APIModel):
+    query: str
+    mode: str
+    items: list[SearchResultItem]
+    warnings: list[str]
+
+
 class UploadItemResult(APIModel):
     filename: str
     id: UUID | None

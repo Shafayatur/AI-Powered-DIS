@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import admin, documents
+from app.api import admin, documents, search
 from app.api.errors import (
     http_exception_handler,
     processing_error_handler,
@@ -50,6 +50,7 @@ def create_app() -> FastAPI:
     application.add_exception_handler(Exception, unexpected_error_handler)
     application.include_router(admin.router, prefix="/api")
     application.include_router(documents.router, prefix="/api")
+    application.include_router(search.router, prefix="/api")
     return application
 
 
