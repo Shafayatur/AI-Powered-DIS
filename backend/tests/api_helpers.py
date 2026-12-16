@@ -8,10 +8,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.api.deps import session_dependency, settings_dependency
+from app.api.deps import embedder_dependency, session_dependency, settings_dependency
 from app.config import Settings
 from app.db.models import Base
 from app.main import create_app
+from app.search.fakes import FakeEmbedder
 
 
 @pytest.fixture
@@ -28,6 +29,7 @@ def client(db_engine, tmp_path: Path) -> Iterator[TestClient]:
     )
     application = create_app()
     application.dependency_overrides[settings_dependency] = lambda: settings
+    application.dependency_overrides[embedder_dependency] = lambda: FakeEmbedder(dim=384)
 
     def test_session_dependency() -> Iterator[Session]:
         session = Session(db_engine, expire_on_commit=False)

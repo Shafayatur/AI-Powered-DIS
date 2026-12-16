@@ -10,6 +10,7 @@ import threading
 from app.extraction.factory import get_provider
 from app.extraction.llm import LLMProvider, LLMResponse
 from pydantic import BaseModel
+from app.search.embedder import Embedder, get_embedder
 from app.services.processing import SessionFactory, run_next_job
 
 logger = logging.getLogger(__name__)
@@ -55,22 +56,31 @@ def run_worker(
     worker_id: str | None = None,
     stop_event: threading.Event | None = None,
     provider: LLMProvider | None = None,
+    embedder: Embedder | None = None,
     session_factory: SessionFactory | None = None,
 ) -> None:
     """Poll for jobs until stopped, or process one polling cycle."""
     event = stop_event if stop_event is not None else threading.Event()
     resolved_worker_id = worker_id or f"{socket.gethostname()}-{os.getpid()}"
     resolved_provider = provider if provider is not None else _LazyProvider()
+    embedder_initialized = embedder is not None
+    resolved_embedder = embedder
 
     while not event.is_set():
+        if not embedder_initialized:
+            resolved_embedder = get_embedder()
+            embedder_initialized = True
         try:
             outcome = run_next_job(
                 provider=resolved_provider,
+                embedder=resolved_embedder,
                 session_factory=session_factory,
                 worker_id=resolved_worker_id,
             )
         except Exception as error:
             logger.error("run_next_job raised %s", type(error).__name__)
+            if once:
+                return
             event.wait(poll_interval)
             continue
         if once:

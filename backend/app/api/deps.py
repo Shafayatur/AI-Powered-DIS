@@ -8,10 +8,15 @@ from sqlalchemy.orm import Session
 from app.config import Settings, get_settings
 from app.errors import ProcessingError
 from app.db.session import get_session
+from app.search.embedder import Embedder, get_embedder
 
 
 def settings_dependency() -> Settings:
     return get_settings()
+
+
+def embedder_dependency() -> Embedder | None:
+    return get_embedder()
 
 
 def require_api_key(

@@ -15,6 +15,7 @@ from app.extraction.fakes import FakeProvider
 from app.extraction.llm import LLMProvider
 from app.processing.models import FileType
 from app.processing.upload import StoredFile
+from app.search.fakes import FakeEmbedder
 from app import worker as worker_module
 from app.worker import run_worker
 
@@ -95,6 +96,7 @@ def test_worker_once_processes_one_document(db_session: Session, db_engine, tmp_
     run_worker(
         once=True,
         provider=provider,
+        embedder=FakeEmbedder(dim=384),
         session_factory=session_factory_for(db_engine),
         worker_id="worker-test",
     )
@@ -146,7 +148,9 @@ def test_worker_reuses_one_lazily_created_provider_for_all_jobs(
         document_ids.append(setup_document(db_session, path).id)
 
     provider = FakeProvider([reply(), reply(), reply()])
+    embedder = FakeEmbedder(dim=384)
     factory_calls = 0
+    embedder_factory_calls = 0
 
     def counting_factory() -> LLMProvider:
         nonlocal factory_calls
@@ -154,11 +158,19 @@ def test_worker_reuses_one_lazily_created_provider_for_all_jobs(
         return provider
 
     monkeypatch.setattr(worker_module, "get_provider", counting_factory)
+    def counting_embedder_factory():
+        nonlocal embedder_factory_calls
+        embedder_factory_calls += 1
+        return embedder
+
+    monkeypatch.setattr(worker_module, "get_embedder", counting_embedder_factory)
     real_run_next_job = worker_module.run_next_job
     providers_used = []
+    embedders_used = []
 
     def recording_run_next_job(**kwargs):
         providers_used.append(kwargs["provider"])
+        embedders_used.append(kwargs["embedder"])
         return real_run_next_job(**kwargs)
 
     monkeypatch.setattr(worker_module, "run_next_job", recording_run_next_job)
@@ -176,9 +188,11 @@ def test_worker_reuses_one_lazily_created_provider_for_all_jobs(
 
     db_session.expire_all()
     assert factory_calls == 1
+    assert embedder_factory_calls == 1
     assert len(provider.calls) == 3
     assert len(providers_used) == 4
     assert all(item is providers_used[0] for item in providers_used)
+    assert all(item is embedder for item in embedders_used)
     assert all(db_session.get(Document, document_id).status == "processed" for document_id in document_ids)
 
 
@@ -215,3 +229,18 @@ def test_worker_logs_run_failure_and_continues_until_stopped(
     assert waits == [0.01, 0.01]
     assert "RuntimeError" in caplog.text
     assert "sensitive exception details" not in caplog.text
+
+
+def test_worker_once_returns_after_run_failure(monkeypatch) -> None:
+    calls = 0
+
+    def fail(**_kwargs):
+        nonlocal calls
+        calls += 1
+        raise RuntimeError("planned failure")
+
+    monkeypatch.setattr(worker_module, "run_next_job", fail)
+
+    run_worker(once=True, poll_interval=0.01)
+
+    assert calls == 1

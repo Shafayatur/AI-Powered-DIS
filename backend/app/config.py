@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     max_upload_mb: int = 25
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     max_files_per_request: int = 20
+    embeddings_enabled: bool = True
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_dim: int = 384
+    embedding_cache_dir: Path = Path("~/.cache/docintel/models").expanduser()
+    search_min_similarity: float = 0.45  # Calibrate against the evaluation dataset.
 
     model_config = SettingsConfigDict(
         env_file=REPOSITORY_ROOT / ".env",
@@ -32,6 +37,11 @@ class Settings(BaseSettings):
         if upload_dir.is_absolute():
             return upload_dir
         return (REPOSITORY_ROOT / upload_dir).resolve()
+
+    @field_validator("embedding_cache_dir")
+    @classmethod
+    def resolve_embedding_cache_dir(cls, cache_dir: Path) -> Path:
+        return cache_dir.expanduser().resolve()
 
     @property
     def max_upload_bytes(self) -> int:

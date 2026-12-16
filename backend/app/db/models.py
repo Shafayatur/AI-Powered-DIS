@@ -17,13 +17,17 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    cast,
+    column,
     func,
+    literal,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import JSONB, REGCONFIG, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from pgvector.sqlalchemy import Vector
 
 
 class Document(Base):
@@ -75,12 +79,23 @@ class Document(Base):
     jobs: Mapped[list["Job"]] = relationship(
         back_populates="document", cascade="all, delete-orphan"
     )
+    embedding: Mapped["DocumentEmbedding | None"] = relationship(
+        back_populates="document", cascade="all, delete-orphan", uselist=False
+    )
 
 
 class DocumentPage(Base):
     __tablename__ = "document_pages"
     __table_args__ = (
         UniqueConstraint("document_id", "page_number"),
+        Index(
+            "ix_document_pages_text_search",
+            func.to_tsvector(
+                cast(literal("simple"), REGCONFIG),
+                column("text", Text),
+            ),
+            postgresql_using="gin",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -234,3 +249,34 @@ class Job(Base):
     )
 
     document: Mapped[Document] = relationship(back_populates="jobs")
+
+
+class DocumentEmbedding(Base):
+    __tablename__ = "document_embeddings"
+    __table_args__ = (
+        Index(
+            "ix_document_embeddings_embedding_hnsw",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
+
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("documents.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    extraction_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("extractions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    model: Mapped[str] = mapped_column(String, nullable=False)
+    card_text: Mapped[str] = mapped_column(Text, nullable=False)
+    embedding: Mapped[list[float]] = mapped_column(Vector(384), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    document: Mapped[Document] = relationship(back_populates="embedding")
