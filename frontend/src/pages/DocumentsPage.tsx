@@ -390,15 +390,33 @@ export function DocumentsPage() {
               <table className="min-w-[1100px] w-full border-collapse text-left text-sm">
                 <thead className="bg-soft text-xs uppercase tracking-wide text-muted">
                   <tr>
-                    <th className="px-4 py-3">File name</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Review state</th>
-                    <th className="px-4 py-3">Supplier</th>
-                    <th className="px-4 py-3">Invoice number</th>
-                    <th className="px-4 py-3">Date</th>
-                    <th className="px-4 py-3">Total</th>
-                    <th className="px-4 py-3">Issues</th>
-                    <th className="px-4 py-3">Failure reason</th>
+                    <th className="px-4 py-3" scope="col">
+                      File name
+                    </th>
+                    <th className="px-4 py-3" scope="col">
+                      Status
+                    </th>
+                    <th className="px-4 py-3" scope="col">
+                      Review state
+                    </th>
+                    <th className="px-4 py-3" scope="col">
+                      Supplier
+                    </th>
+                    <th className="px-4 py-3" scope="col">
+                      Invoice number
+                    </th>
+                    <th className="px-4 py-3" scope="col">
+                      Date
+                    </th>
+                    <th className="px-4 py-3" scope="col">
+                      Total
+                    </th>
+                    <th className="px-4 py-3" scope="col">
+                      Issues
+                    </th>
+                    <th className="px-4 py-3" scope="col">
+                      Failure reason
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">

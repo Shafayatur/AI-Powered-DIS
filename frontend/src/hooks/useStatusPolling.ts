@@ -4,6 +4,13 @@ import type { DocumentStatus } from '../api/types'
 
 const POLL_INTERVAL_MS = 2000
 const TERMINAL_STATUSES = new Set(['processed', 'failed'])
+const API_KEY_ERROR = 'The API key was rejected. Check VITE_API_KEY.'
+
+type PollState = {
+  documentId: string | null
+  status: DocumentStatus | null
+  error: string | null
+}
 
 export function useStatusPolling(
   documentId: string | null,
@@ -13,8 +20,11 @@ export function useStatusPolling(
   } = {},
 ) {
   const { enabled = true, onFinished } = options
-  const [status, setStatus] = useState<DocumentStatus | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [pollState, setPollState] = useState<PollState>({
+    documentId: null,
+    status: null,
+    error: null,
+  })
   const onFinishedRef = useRef(onFinished)
 
   useEffect(() => {
@@ -31,23 +41,39 @@ export function useStatusPolling(
       try {
         const latest = await getDocumentStatus(documentId)
         if (!active) return
-        setStatus(latest)
-        setError(null)
+        setPollState({ documentId, status: latest, error: null })
         if (TERMINAL_STATUSES.has(latest.status)) {
           onFinishedRef.current?.(latest)
           return
         }
       } catch (caught: unknown) {
         if (!active) return
-        if (caught instanceof ApiError && caught.status === 404) {
-          setError('Document status is unavailable.')
-          return
+        if (caught instanceof ApiError) {
+          if (caught.status === 404) {
+            setPollState((current) => ({
+              documentId,
+              status: current.documentId === documentId ? current.status : null,
+              error: 'Document status is unavailable.',
+            }))
+            return
+          }
+          if (caught.status === 401 || caught.status === 403) {
+            setPollState((current) => ({
+              documentId,
+              status: current.documentId === documentId ? current.status : null,
+              error: API_KEY_ERROR,
+            }))
+            return
+          }
         }
-        setError(
-          caught instanceof Error
-            ? `${caught.message} Retrying…`
-            : 'Unable to refresh status. Retrying…',
-        )
+        setPollState((current) => ({
+          documentId,
+          status: current.documentId === documentId ? current.status : null,
+          error:
+            caught instanceof Error
+              ? `${caught.message} Retrying…`
+              : 'Unable to refresh status. Retrying…',
+        }))
       }
 
       if (active) {
@@ -67,5 +93,9 @@ export function useStatusPolling(
     }
   }, [documentId, enabled])
 
-  return { status, error }
+  return {
+    status:
+      pollState.documentId === documentId ? pollState.status : null,
+    error: pollState.documentId === documentId ? pollState.error : null,
+  }
 }

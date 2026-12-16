@@ -254,6 +254,12 @@ export function UploadPage() {
               />
             ))}
           </ul>
+          <Link
+            className="inline-flex text-sm font-medium text-accent underline underline-offset-2"
+            to="/documents"
+          >
+            View all documents
+          </Link>
         </section>
       )}
     </section>

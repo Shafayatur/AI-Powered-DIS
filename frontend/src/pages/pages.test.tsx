@@ -95,6 +95,9 @@ describe('UploadPage', () => {
       await screen.findByText('Rejected: The file is corrupted.'),
     ).toBeInTheDocument()
     expect(await screen.findByText('Reading pages (1/3)')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'View all documents' }),
+    ).toHaveAttribute('href', '/documents')
   })
 
   it('does not upload more than 20 files', () => {
