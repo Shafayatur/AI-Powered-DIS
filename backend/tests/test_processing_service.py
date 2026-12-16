@@ -28,6 +28,7 @@ from app.extraction.llm import (
 from app.extraction.schema import LlmField, LlmInvoiceExtraction, LlmLineItem
 from app.processing.models import FileType, NormalizedDocument
 from app.processing.upload import StoredFile
+from app.search.fakes import FakeEmbedder
 from app.services import processing as processing_service
 from app.services.processing import (
     LLM_ERROR_RETRY_BASE_SECONDS,
@@ -138,6 +139,7 @@ def stored_for(path: Path) -> StoredFile:
 
 def add_document(db_session: Session, path: Path) -> Document:
     document = create_document(db_session, stored_for(path))
+    document.jobs[0].run_after = FIXED_NOW - timedelta(seconds=1)
     db_session.commit()
     return document
 
@@ -216,6 +218,84 @@ def test_processing_success_path(db_session: Session, db_engine, tmp_path: Path)
         "completed",
     ]
     assert len(provider.calls) == 1
+    from app.db.models import DocumentEmbedding
+
+    assert db_session.get(DocumentEmbedding, document.id) is None
+    assert not db_session.scalars(
+        select(ProcessingEvent).where(
+            ProcessingEvent.document_id == document.id,
+            ProcessingEvent.event_type.in_(("embedding_created", "embedding_failed")),
+        )
+    ).all()
+
+
+def test_successful_processing_indexes_document(
+    db_session: Session,
+    db_engine,
+    tmp_path: Path,
+) -> None:
+    from app.db.models import DocumentEmbedding
+
+    path = build_invoice_pdf(tmp_path / "embedded.pdf")
+    document = add_document(db_session, path)
+    embedder = FakeEmbedder(dim=384)
+    outcome = run_next_job(
+        provider=FakeProvider([fake_reply()]),
+        embedder=embedder,
+        session_factory=make_session_factory(db_engine),
+        now=FIXED_NOW,
+    )
+
+    db_session.expire_all()
+    stored = db_session.get(Document, document.id)
+    embedding = db_session.get(DocumentEmbedding, document.id)
+    events = db_session.scalars(
+        select(ProcessingEvent).where(ProcessingEvent.document_id == document.id)
+    ).all()
+    assert outcome == "succeeded"
+    assert stored is not None and stored.status == "processed"
+    assert embedding is not None
+    assert embedding.extraction_id == db_session.scalar(
+        select(Extraction.id).where(
+            Extraction.document_id == document.id,
+            Extraction.is_current.is_(True),
+        )
+    )
+    assert "Invoice A-1001" in embedding.card_text
+    assert len(embedding.embedding) == 384
+    assert any(event.event_type == "embedding_created" for event in events)
+
+
+def test_embedding_failure_does_not_fail_document(
+    db_session: Session,
+    db_engine,
+    tmp_path: Path,
+) -> None:
+    class BrokenEmbedder(FakeEmbedder):
+        def embed_documents(self, _texts: list[str]) -> list[list[float]]:
+            raise RuntimeError("private document text")
+
+    path = build_invoice_pdf(tmp_path / "embedding-failure.pdf")
+    document = add_document(db_session, path)
+    outcome = run_next_job(
+        provider=FakeProvider([fake_reply()]),
+        embedder=BrokenEmbedder(dim=384),
+        session_factory=make_session_factory(db_engine),
+        now=FIXED_NOW,
+    )
+
+    db_session.expire_all()
+    stored = db_session.get(Document, document.id)
+    event = db_session.scalar(
+        select(ProcessingEvent).where(
+            ProcessingEvent.document_id == document.id,
+            ProcessingEvent.event_type == "embedding_failed",
+        )
+    )
+    assert outcome == "succeeded"
+    assert stored is not None and stored.status == "processed"
+    assert event is not None
+    assert event.details == {"error": "RuntimeError"}
 
 
 def test_extraction_progress_is_visible_during_each_chunk_and_cleared_on_success(

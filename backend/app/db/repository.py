@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy import delete, func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -17,6 +18,7 @@ from app.validation.duplicates import normalize_invoice_number
 from app.validation.models import KnownInvoice, ValidationResult
 from app.db.models import (
     Document,
+    DocumentEmbedding,
     DocumentPage,
     Extraction,
     Job,
@@ -63,6 +65,62 @@ def create_document(session: Session, stored: StoredFile) -> Document:
     session.add(document)
     session.flush()
     return document
+
+
+def upsert_embedding(
+    session: Session,
+    document_id: str | uuid.UUID,
+    extraction_id: str | uuid.UUID,
+    model: str,
+    card_text: str,
+    vector: list[float],
+) -> DocumentEmbedding:
+    statement = insert(DocumentEmbedding).values(
+        document_id=_document_uuid(document_id),
+        extraction_id=_document_uuid(extraction_id),
+        model=model,
+        card_text=card_text,
+        embedding=vector,
+    )
+    statement = statement.on_conflict_do_update(
+        index_elements=[DocumentEmbedding.document_id],
+        set_={
+            "extraction_id": statement.excluded.extraction_id,
+            "model": statement.excluded.model,
+            "card_text": statement.excluded.card_text,
+            "embedding": statement.excluded.embedding,
+            "created_at": func.now(),
+        },
+    ).returning(DocumentEmbedding)
+    return session.execute(statement).scalar_one()
+
+
+def documents_needing_embeddings(
+    session: Session,
+    model: str,
+    limit: int,
+) -> list[uuid.UUID]:
+    statement = (
+        select(Document.id)
+        .join(
+            Extraction,
+            (Extraction.document_id == Document.id)
+            & Extraction.is_current.is_(True),
+        )
+        .outerjoin(
+            DocumentEmbedding,
+            (DocumentEmbedding.document_id == Document.id)
+            & (DocumentEmbedding.extraction_id == Extraction.id)
+            & (DocumentEmbedding.model == model),
+        )
+        .where(
+            Document.status == "processed",
+            DocumentEmbedding.document_id.is_(None),
+        )
+        .order_by(Document.created_at, Document.id)
+        .limit(limit)
+    )
+    return list(session.scalars(statement).all())
 
 
 def get_document(session: Session, document_id: str | uuid.UUID) -> Document:

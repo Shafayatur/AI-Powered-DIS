@@ -3,16 +3,22 @@
 from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
+import logging
 from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Query, UploadFile
 from fastapi.responses import FileResponse
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_api_key, session_dependency, settings_dependency
+from app.api.deps import (
+    embedder_dependency,
+    require_api_key,
+    session_dependency,
+    settings_dependency,
+)
 from app.api.schemas import (
     CorrectionRequest,
     DocumentDetail,
@@ -46,6 +52,13 @@ from app.errors import ProcessingError
 from app.extraction.schema import InvoiceExtraction
 from app.processing.models import FileType, NormalizedDocument, Page, PageSource
 from app.processing.upload import save_upload
+from app.search.cards import build_document_card
+from app.search.embedder import Embedder
+from app.search.service import (
+    SearchFilters,
+    build_filter_conditions,
+    field_query_matches,
+)
 from app.services.corrections import apply_corrections
 from app.validation.validator import validate_invoice
 
@@ -54,6 +67,8 @@ router = APIRouter(
     tags=["documents"],
     dependencies=[Depends(require_api_key)],
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _not_found() -> ProcessingError:
@@ -289,42 +304,22 @@ def list_documents(
         .group_by(ValidationIssueRow.extraction_id)
         .subquery()
     )
-    conditions = []
-    if status is not None:
-        conditions.append(Document.status == status)
-    if review_state is not None:
-        conditions.append(Document.review_state == review_state)
-    if q:
-        contains = [
-            Document.original_filename.icontains(q, autoescape=True),
-            Extraction.supplier_name.icontains(q, autoescape=True),
-            Extraction.invoice_number.icontains(q, autoescape=True),
-            Extraction.customer_name.icontains(q, autoescape=True),
-        ]
-        conditions.append(or_(*contains))
-    if supplier:
-        conditions.append(Extraction.supplier_name == supplier)
-    if invoice_number:
-        conditions.append(Extraction.invoice_number == invoice_number)
-    if currency:
-        conditions.append(Extraction.currency == currency)
-    if date_from is not None:
-        conditions.append(Extraction.invoice_date >= date_from)
-    if date_to is not None:
-        conditions.append(Extraction.invoice_date <= date_to)
-    if min_total is not None:
-        conditions.append(Extraction.total >= min_total)
-    if max_total is not None:
-        conditions.append(Extraction.total <= max_total)
-    if issue_code:
-        conditions.append(
-            select(ValidationIssueRow.id)
-            .where(
-                ValidationIssueRow.extraction_id == Extraction.id,
-                ValidationIssueRow.code == issue_code,
-            )
-            .exists()
+    conditions = build_filter_conditions(
+        SearchFilters(
+            status=status,
+            review_state=review_state,
+            supplier=supplier,
+            invoice_number=invoice_number,
+            currency=currency,
+            date_from=date_from,
+            date_to=date_to,
+            min_total=min_total,
+            max_total=max_total,
+            issue_code=issue_code,
         )
+    )
+    if q:
+        conditions.append(field_query_matches(q))
 
     join_current = and_(
         Extraction.document_id == Document.id,
@@ -545,6 +540,7 @@ def correct_document_fields(
     document_id: UUID,
     request: CorrectionRequest,
     session: Session = Depends(session_dependency),
+    embedder: Embedder | None = Depends(embedder_dependency),
 ) -> DocumentDetail:
     document = _load_document(session, document_id)
     if document.status != "processed":
@@ -599,7 +595,7 @@ def correct_document_fields(
         known_invoices=known,
         document_id=str(document.id),
     )
-    repository.save_extraction(
+    saved_extraction = repository.save_extraction(
         session,
         document,
         corrected,
@@ -626,7 +622,44 @@ def correct_document_fields(
     )
     session.flush()
     session.commit()
-    return _document_detail(session, document)
+
+    if embedder is not None:
+        try:
+            excerpt = "\n\n".join(page.text for page in stored_pages)[:600]
+            card_text = build_document_card(corrected, excerpt)
+            vector = embedder.embed_documents([card_text])[0]
+            repository.upsert_embedding(
+                session,
+                document.id,
+                saved_extraction.id,
+                embedder.name,
+                card_text,
+                vector,
+            )
+            session.commit()
+        except Exception as error:
+            session.rollback()
+            logger.warning(
+                "Document embedding failed exception_type=%s",
+                type(error).__name__,
+            )
+            try:
+                repository.add_event(
+                    session,
+                    document.id,
+                    "embedding_failed",
+                    "Document search embedding could not be created.",
+                    {"error": type(error).__name__},
+                )
+                session.commit()
+            except Exception as event_error:
+                session.rollback()
+                logger.warning(
+                    "Embedding failure event could not be stored exception_type=%s",
+                    type(event_error).__name__,
+                )
+
+    return _document_detail(session, _load_document(session, document.id))
 
 
 @router.post(

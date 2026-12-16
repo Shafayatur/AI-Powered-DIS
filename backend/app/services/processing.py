@@ -25,6 +25,8 @@ from app.extraction.llm import (
 from app.extraction.service import extract_invoice
 from app.processing.models import FileType
 from app.processing.pipeline import process_file
+from app.search.cards import build_document_card
+from app.search.embedder import Embedder
 from app.validation.validator import validate_invoice
 
 RATE_LIMIT_RETRY_SECONDS = 600
@@ -46,6 +48,7 @@ def _job_uuid(job_id: str | uuid.UUID) -> uuid.UUID:
 def run_next_job(
     *,
     provider: LLMProvider | None = None,
+    embedder: Embedder | None = None,
     session_factory: SessionFactory | None = None,
     worker_id: str = "worker",
     now: datetime | None = None,
@@ -60,6 +63,7 @@ def run_next_job(
     return process_claimed_job(
         job_id,
         provider=provider,
+        embedder=embedder,
         session_factory=factory,
         now=now,
     )
@@ -130,6 +134,7 @@ def process_claimed_job(
     job_id: str,
     *,
     provider: LLMProvider | None = None,
+    embedder: Embedder | None = None,
     session_factory: SessionFactory | None = None,
     now: datetime | None = None,
 ) -> str:
@@ -231,7 +236,7 @@ def process_claimed_job(
                 known_invoices=known,
                 document_id=str(document.id),
             )
-            repository.save_extraction(
+            saved_extraction = repository.save_extraction(
                 session,
                 document,
                 invoice,
@@ -277,6 +282,46 @@ def process_claimed_job(
                 "completed",
                 "Document processing completed.",
             )
+
+        if embedder is not None:
+            try:
+                card_text = build_document_card(invoice, normalized.full_text)
+                vector = embedder.embed_documents([card_text])[0]
+                with factory() as session:
+                    repository.upsert_embedding(
+                        session,
+                        document_id,
+                        saved_extraction.id,
+                        embedder.name,
+                        card_text,
+                        vector,
+                    )
+                    repository.add_event(
+                        session,
+                        document_id,
+                        "embedding_created",
+                        "Document search embedding created.",
+                    )
+            except Exception as error:
+                logger.warning(
+                    "Embedding failed exception_type=%s document_id=%s",
+                    type(error).__name__,
+                    document_id,
+                )
+                try:
+                    with factory() as session:
+                        repository.add_event(
+                            session,
+                            document_id,
+                            "embedding_failed",
+                            "Document search embedding could not be created.",
+                            {"error": type(error).__name__},
+                        )
+                except Exception:
+                    logger.warning(
+                        "Embedding failure event could not be stored exception_type=%s",
+                        type(error).__name__,
+                    )
 
         logger.info(
             "job_id=%s document_id=%s outcome=succeeded",

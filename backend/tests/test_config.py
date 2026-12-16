@@ -14,6 +14,11 @@ ENVIRONMENT_VARIABLES = (
     "LLM_CACHE_DIR",
     "LLM_CHUNK_CHARS",
     "MAX_UPLOAD_MB",
+    "EMBEDDINGS_ENABLED",
+    "EMBEDDING_MODEL",
+    "EMBEDDING_DIM",
+    "EMBEDDING_CACHE_DIR",
+    "SEARCH_MIN_SIMILARITY",
 )
 
 
@@ -123,3 +128,28 @@ def test_api_settings_defaults_and_environment_override(monkeypatch) -> None:
     overridden = Settings(_env_file=None)
     assert overridden.cors_origins == "https://example.test"
     assert overridden.max_files_per_request == 4
+
+
+def test_embedding_settings_defaults_and_environment_override(monkeypatch) -> None:
+    clear_settings_environment(monkeypatch)
+
+    defaults = Settings(_env_file=None)
+    assert defaults.embeddings_enabled is True
+    assert defaults.embedding_model == "BAAI/bge-small-en-v1.5"
+    assert defaults.embedding_dim == 384
+    assert defaults.embedding_cache_dir == Path.home() / ".cache/docintel/models"
+    assert defaults.search_min_similarity == 0.45
+
+    monkeypatch.setenv("EMBEDDINGS_ENABLED", "false")
+    monkeypatch.setenv("EMBEDDING_MODEL", "custom/model")
+    monkeypatch.setenv("EMBEDDING_DIM", "128")
+    monkeypatch.setenv("EMBEDDING_CACHE_DIR", "~/.cache/docintel/custom")
+    monkeypatch.setenv("SEARCH_MIN_SIMILARITY", "0.61")
+    overridden = Settings(_env_file=None)
+    assert overridden.embeddings_enabled is False
+    assert overridden.embedding_model == "custom/model"
+    assert overridden.embedding_dim == 128
+    assert overridden.embedding_cache_dir == (
+        Path.home() / ".cache/docintel/custom"
+    ).resolve()
+    assert overridden.search_min_similarity == 0.61

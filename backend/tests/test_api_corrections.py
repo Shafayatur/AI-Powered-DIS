@@ -211,3 +211,63 @@ def test_review_and_processed_reprocess_require_force_and_reject_active_job(
     )
     assert active.status_code == 409
     assert active.json()["error"]["code"] == "JOB_ALREADY_ACTIVE"
+
+
+def test_correction_reembeds_updated_invoice_and_ignores_embedding_failure(
+    client: TestClient,
+    headers: dict[str, str],
+    db_engine,
+    tmp_path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    from app.api.deps import embedder_dependency
+    from app.db.models import DocumentEmbedding
+
+    document_id = _processed_document(client, headers, db_engine, tmp_path)
+    first = client.patch(
+        f"/api/documents/{document_id}/fields",
+        headers=headers,
+        json={"expected_version": 1, "fields": {"total": "1300.00"}},
+    )
+    assert first.status_code == 200
+    with Session(db_engine) as session:
+        embedding = session.get(DocumentEmbedding, document_id)
+        assert embedding is not None
+        assert str(embedding.extraction_id) == first.json()["extraction"]["id"]
+        assert "Total 1300.00 USD" in embedding.card_text
+        prior_card = embedding.card_text
+
+    class BrokenEmbedder:
+        name = "fake-hash-embedder"
+        dim = 384
+
+        def embed_documents(self, _texts):
+            raise RuntimeError("private text")
+
+        def embed_query(self, _text):
+            raise RuntimeError("private text")
+
+    client.app.dependency_overrides[embedder_dependency] = lambda: BrokenEmbedder()
+    caplog.set_level("WARNING", logger="app.api.documents")
+    second = client.patch(
+        f"/api/documents/{document_id}/fields",
+        headers=headers,
+        json={"expected_version": 2, "fields": {"total": "1400.00"}},
+    )
+    assert second.status_code == 200
+    assert second.json()["status"] == "processed"
+    assert second.json()["extraction"]["result"]["total"] == "1400.00"
+    events = client.get(
+        f"/api/documents/{document_id}/events",
+        headers=headers,
+    ).json()
+    failed_event = next(
+        event for event in events if event["event_type"] == "embedding_failed"
+    )
+    assert failed_event["details"] == {"error": "RuntimeError"}
+    assert "RuntimeError" in caplog.text
+    assert "private text" not in caplog.text
+    with Session(db_engine) as session:
+        embedding = session.get(DocumentEmbedding, document_id)
+        assert embedding is not None
+        assert embedding.card_text == prior_card
