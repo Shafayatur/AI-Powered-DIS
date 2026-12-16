@@ -2,27 +2,9 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { DocumentDetailPage } from './pages/DocumentDetailPage'
 import { DocumentsPage } from './pages/DocumentsPage'
+import { SearchPage } from './pages/SearchPage'
 import { UploadPage } from './pages/UploadPage'
-import { EmptyState, ErrorState } from './components/feedback'
-
-function PlaceholderPage({
-  title,
-  description,
-}: {
-  title: string
-  description: string
-}) {
-  return (
-    <section className="space-y-6">
-      <div>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink">
-          {title}
-        </h1>
-      </div>
-      <EmptyState description={description} />
-    </section>
-  )
-}
+import { ErrorState } from './components/feedback'
 
 function NotFoundPage() {
   return (
@@ -44,15 +26,7 @@ function App() {
         />
         <Route path="/documents" element={<DocumentsPage />} />
         <Route path="/documents/:id" element={<DocumentDetailPage />} />
-        <Route
-          path="/search"
-          element={
-            <PlaceholderPage
-              title="Search"
-              description="Document search will be available here."
-            />
-          }
-        />
+        <Route path="/search" element={<SearchPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
