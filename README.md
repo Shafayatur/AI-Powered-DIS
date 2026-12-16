@@ -17,6 +17,7 @@ Invoice ingestion, extraction, validation, review, and search through a REST API
 - [Architecture and data model](docs/architecture.md)
 - [Evaluation report](docs/evaluation-report.md)
 - [Recorded test results](docs/test-results.txt)
+- [AI-assisted development disclosure](docs/ai-disclosure.md)
 
 The API persists document metadata, extracted pages, extraction versions, validation issues, processing events, jobs, and embeddings in PostgreSQL. Uploaded originals and successful LLM response-cache entries are stored on the local filesystem. A separate polling worker claims jobs from PostgreSQL, processes files, and persists each stage. See the architecture guide for the system and ER diagrams, indexes, endpoints, and design trade-offs.
 
