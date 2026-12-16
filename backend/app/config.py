@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dim: int = 384
     embedding_cache_dir: Path = Path("~/.cache/docintel/models").expanduser()
-    search_min_similarity: float = 0.45  # Calibrate against the evaluation dataset.
+    search_min_similarity: float = 0.80  # Calibrated against the evaluation dataset.
 
     model_config = SettingsConfigDict(
         env_file=REPOSITORY_ROOT / ".env",
