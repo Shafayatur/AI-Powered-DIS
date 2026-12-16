@@ -66,4 +66,28 @@ describe('API client', () => {
     expect(headers.has('Content-Type')).toBe(false)
     expect(headers.has('X-API-Key')).toBe(true)
   })
+
+  it('returns per-file upload results when every file is rejected with status 400', async () => {
+    const uploadResponse = {
+      items: [
+        {
+          filename: 'invoice.exe',
+          id: null,
+          status: null,
+          error: {
+            code: 'UNSUPPORTED_FILE_TYPE',
+            message: 'This file type is not supported.',
+          },
+          same_content_as: [],
+        },
+      ],
+    }
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify(uploadResponse), { status: 400 }),
+    )
+
+    await expect(
+      uploadDocuments([new File(['document'], 'invoice.exe')]),
+    ).resolves.toEqual(uploadResponse)
+  })
 })

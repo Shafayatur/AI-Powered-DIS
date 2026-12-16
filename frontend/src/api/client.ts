@@ -91,9 +91,23 @@ export function uploadDocuments(files: File[] | FileList): Promise<UploadRespons
   for (const file of Array.from(files)) {
     formData.append('files', file)
   }
-  return requestJson<UploadResponse>('/documents', {
+  return request('/documents', {
     method: 'POST',
     body: formData,
+  }).then(async (response) => {
+    if (response.status === 400) {
+      const payload: unknown = await response.clone().json().catch(() => undefined)
+      if (
+        typeof payload === 'object' &&
+        payload !== null &&
+        'items' in payload &&
+        Array.isArray(payload.items)
+      ) {
+        return payload as UploadResponse
+      }
+    }
+    if (!response.ok) throw await apiError(response)
+    return (await response.json()) as UploadResponse
   })
 }
 

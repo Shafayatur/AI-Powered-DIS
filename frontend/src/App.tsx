@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { Layout } from './components/Layout'
+import { DocumentsPage } from './pages/DocumentsPage'
+import { UploadPage } from './pages/UploadPage'
 import { EmptyState, ErrorState } from './components/feedback'
 
 function PlaceholderPage({
@@ -48,22 +50,9 @@ function App() {
         <Route index element={<Navigate to="/documents" replace />} />
         <Route
           path="/upload"
-          element={
-            <PlaceholderPage
-              title="Upload"
-              description="Document upload will be available here."
-            />
-          }
+          element={<UploadPage />}
         />
-        <Route
-          path="/documents"
-          element={
-            <PlaceholderPage
-              title="Documents"
-              description="Your documents will appear here."
-            />
-          }
-        />
+        <Route path="/documents" element={<DocumentsPage />} />
         <Route path="/documents/:id" element={<DocumentDetailPage />} />
         <Route
           path="/search"

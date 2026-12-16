@@ -205,7 +205,12 @@ export interface DocumentListParams {
   min_total?: string | number
   max_total?: string | number
   issue_code?: string
-  sort?: string
+  sort?:
+    | 'created_at'
+    | 'invoice_date'
+    | 'total'
+    | 'supplier_name'
+    | 'original_filename'
   order?: 'asc' | 'desc'
   limit?: number
   offset?: number
