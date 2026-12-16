@@ -138,7 +138,7 @@ def test_embedding_settings_defaults_and_environment_override(monkeypatch) -> No
     assert defaults.embedding_model == "BAAI/bge-small-en-v1.5"
     assert defaults.embedding_dim == 384
     assert defaults.embedding_cache_dir == Path.home() / ".cache/docintel/models"
-    assert defaults.search_min_similarity == 0.45
+    assert defaults.search_min_similarity == 0.80
 
     monkeypatch.setenv("EMBEDDINGS_ENABLED", "false")
     monkeypatch.setenv("EMBEDDING_MODEL", "custom/model")
