@@ -1,5 +1,6 @@
-import { Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
+import { DocumentDetailPage } from './pages/DocumentDetailPage'
 import { DocumentsPage } from './pages/DocumentsPage'
 import { UploadPage } from './pages/UploadPage'
 import { EmptyState, ErrorState } from './components/feedback'
@@ -20,17 +21,6 @@ function PlaceholderPage({
       </div>
       <EmptyState description={description} />
     </section>
-  )
-}
-
-function DocumentDetailPage() {
-  const { id } = useParams()
-
-  return (
-    <PlaceholderPage
-      title="Document details"
-      description={`Document ${id} details will appear here.`}
-    />
   )
 }
 

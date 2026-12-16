@@ -86,6 +86,40 @@ export interface DocumentStatus {
   updated_at: string
 }
 
+export type Certainty = 'high' | 'medium' | 'low'
+
+export interface FieldMeta {
+  raw: string | null
+  certainty: Certainty | null
+  evidence: string | null
+  grounded: boolean | null
+  issues: string[]
+}
+
+export interface ExtractionLineItem {
+  description: string | null
+  quantity: string | null
+  unit_price: string | null
+  amount: string | null
+  raw: Record<string, string | null>
+}
+
+export interface InvoiceExtraction {
+  invoice_number: string | null
+  invoice_date: string | null
+  supplier_name: string | null
+  customer_name: string | null
+  subtotal: string | null
+  tax: string | null
+  total: string | null
+  currency: string | null
+  line_items: ExtractionLineItem[]
+  field_meta: Record<string, FieldMeta>
+  warnings: string[]
+  model_name: string | null
+  prompt_version: string | null
+}
+
 export interface ExtractionOut {
   id: string
   version: number
@@ -97,7 +131,7 @@ export interface ExtractionOut {
   llm_calls: number
   input_tokens: number | null
   output_tokens: number | null
-  result: Record<string, unknown>
+  result: InvoiceExtraction | null
 }
 
 export interface IssueOut {
